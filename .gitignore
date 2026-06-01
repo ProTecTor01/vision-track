@@ -67,3 +67,20 @@ Network Trash Folder
 Temporary Items
 .apdisk
 
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Runtime uploads and logs
+data/raw_videos/uploads/
+logs/*.log
+
+# Large generated exports
+*.onnx
+!models/checkpoints/best_quantized.onnx
