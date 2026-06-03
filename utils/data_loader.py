@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import platform
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
@@ -56,7 +57,30 @@ def save_uploaded_videos(uploaded_files: Iterable[Any], target_dir: Path) -> lis
 def open_capture(source: VideoSource) -> Any:
     import cv2
 
-    capture = cv2.VideoCapture(source.capture_value)
+    if source.source_type == "camera":
+        capture = _open_camera_capture(int(source.value))
+    else:
+        capture = cv2.VideoCapture(source.capture_value)
     if not capture.isOpened():
         LOGGER.error("Video source could not be opened: %s", source.value)
     return capture
+
+
+def _open_camera_capture(index: int) -> Any:
+    import cv2
+
+    backends = [0]
+    if platform.system() == "Windows":
+        backends.extend([cv2.CAP_DSHOW, cv2.CAP_MSMF])
+    elif platform.system() == "Linux":
+        backends.append(cv2.CAP_V4L2)
+    elif platform.system() == "Darwin":
+        backends.append(cv2.CAP_AVFOUNDATION)
+
+    for backend in backends:
+        capture = cv2.VideoCapture(index) if backend == 0 else cv2.VideoCapture(index, backend)
+        if capture.isOpened():
+            return capture
+        capture.release()
+
+    return cv2.VideoCapture(index)
