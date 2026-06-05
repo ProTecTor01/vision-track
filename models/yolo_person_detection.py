@@ -20,7 +20,7 @@ class DetectorConfig:
     fallback_model: str = "yolov8n.pt"
     confidence: float = 0.35
     iou: float = 0.50
-    image_size: int = 640
+    image_size: int = 320
     prefer_cuda: bool = True
 
 

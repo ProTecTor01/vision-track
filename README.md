@@ -62,15 +62,20 @@ streamlit run app.py
 
 В интерфейсе можно загрузить видеофайлы, указать камеру `0`, вставить локальный путь, HTTP/RTSP stream URL, настроить confidence, IoU, размер кадра, frame skip, FPS UI и ROI.
 
+По умолчанию `YOLO image size` выставлен в `320`. Это более безопасный вариант для CPU и помогает держать 15+ FPS на слабом железе. Если есть GPU или FPS хватает, можно переключить на `480` или `640`.
+
 ## ROI и tracking
 
 ROI counting теперь явно зависит от tracking:
 
 - если включен `ROI counting`, tracking принудительно используется, потому что подсчет входов/выходов требует стабильных track IDs;
 - если tracker недоступен, приложение рисует ROI, но не делает ложный подсчет;
+- `Track memory frames` задает, сколько кадров трекер помнит временно потерянного человека;
 - ROI можно выбрать как `Centered rectangle`, `Full frame` или `Custom polygon`;
 - custom ROI задается точками `x,y`, по одной точке на строку;
 - точки можно писать нормализованно `0..1` или абсолютными пикселями.
+
+Если человек полностью выходит из кадра надолго и потом возвращается, ByteTrack может назначить новый ID. Это ограничение online tracking без person re-identification. Для коротких исчезновений увеличьте `Track memory frames`, например до `120` или `180`.
 
 Пример custom ROI:
 
@@ -83,18 +88,18 @@ ROI counting теперь явно зависит от tracking:
 
 ## Метрики
 
-`reports/performance_metrics.json` больше не содержит фиктивные значения. По умолчанию там `null`, пока вы не прогоните реальную оценку.
+`reports/performance_metrics.json` хранит результаты оценки. Если оценка еще не запускалась, значения могут быть `null`.
 
 Runtime FPS/latency по видео:
 
 ```bash
-python scripts/evaluate_performance.py --videos reports/demo_results/multi_stream_demo.mp4 --max-frames 100
+python scripts/evaluate_performance.py --videos reports/demo_results/multi_stream_demo.mp4 --max-frames 100 --imgsz 320
 ```
 
 Precision/recall/F1 по YOLO validation dataset:
 
 ```bash
-python scripts/evaluate_performance.py --data data/coco_dataset/data.yaml --videos path/to/test_video.mp4
+python scripts/evaluate_performance.py --data data/coco_dataset/data.yaml --videos path/to/test_video.mp4 --imgsz 320
 ```
 
 Скрипт перезапишет:
@@ -103,7 +108,7 @@ python scripts/evaluate_performance.py --data data/coco_dataset/data.yaml --vide
 reports/performance_metrics.json
 ```
 
-Если `--data` не передан, detection precision/recall/F1 остаются `null`, потому что без размеченного validation dataset эти метрики честно посчитать нельзя.
+Если `--data` не передан, detection precision/recall/F1 остаются `null`, потому что без размеченного validation dataset эти метрики не вычисляются.
 
 ## Обучение
 
@@ -125,6 +130,8 @@ data/coco_dataset/
   labels/val/
   labels/test/
 ```
+
+В `data/coco_dataset/README.md` есть короткая памятка по формату labels.
 
 Fine-tuning:
 
@@ -210,15 +217,6 @@ streamlit run app.py
 
 **Камера `0` не открывается.** Проверьте, что камера не занята другим приложением и что у терминала/браузера есть разрешение камеры.
 
-**Медленно на CPU.** Уменьшите `YOLO image size`, включите `Process every Nth frame`, снизьте `Render width limit` или используйте GPU.
+**Медленно на CPU.** Оставьте `YOLO image size = 320`, включите `Process every Nth frame`, снизьте `Render width limit` или используйте GPU.
 
 **CUDA не используется.** Стандартный `requirements.txt` подходит для CPU. CUDA-сборку PyTorch часто нужно ставить отдельно под вашу версию драйвера по инструкции PyTorch.
-
-## Перед сдачей
-
-- Запустите проект в чистом venv на Python 3.10-3.12.
-- Проверьте `streamlit run app.py`.
-- Проверьте видеофайл, камеру или RTSP/HTTP stream.
-- Убедитесь, что ROI можно менять через UI.
-- Посчитайте реальные метрики через `scripts/evaluate_performance.py`.
-- Проверьте, что `reports/performance_metrics.json` заполнен результатами вашего запуска.

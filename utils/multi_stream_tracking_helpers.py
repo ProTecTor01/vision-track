@@ -34,20 +34,24 @@ class StreamProcessor:
         detector: YoloPersonDetector,
         max_width: int = 960,
         roi_points: list[ROIPoint] | None = None,
+        lost_track_buffer: int = 90,
     ) -> None:
         self.stream_name = stream_name
         self.detector = detector
         self.max_width = max_width
         self.counter = ROICounter(roi_points)
-        self.tracker = self._build_tracker()
+        self.tracker = self._build_tracker(lost_track_buffer)
         self._last_frame_at = time.perf_counter()
 
     @staticmethod
-    def _build_tracker() -> Any | None:
+    def _build_tracker(lost_track_buffer: int = 90) -> Any | None:
         try:
             import supervision as sv
 
-            return sv.ByteTrack()
+            try:
+                return sv.ByteTrack(lost_track_buffer=lost_track_buffer, frame_rate=30)
+            except TypeError:
+                return sv.ByteTrack()
         except Exception as exc:
             LOGGER.warning("supervision.ByteTrack is unavailable; tracking IDs will be limited: %s", exc)
             return None

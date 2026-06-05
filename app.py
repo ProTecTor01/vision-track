@@ -143,6 +143,7 @@ def run_processing(sources, settings: dict[str, object]) -> None:
             detector,
             max_width=int(settings["max_width"]),
             roi_points=roi_points if isinstance(roi_points, list) else None,
+            lost_track_buffer=int(settings["track_memory_frames"]),
         )
         placeholders[source.name] = st.empty()
         stat_boxes[source.name] = st.empty()
@@ -257,11 +258,12 @@ def main() -> None:
         settings: dict[str, object] = {
             "confidence": st.slider("Confidence", 0.05, 0.95, 0.35, 0.05),
             "iou": st.slider("IoU threshold", 0.10, 0.90, 0.50, 0.05),
-            "image_size": st.select_slider("YOLO image size", options=[320, 480, 640, 960], value=640),
+            "image_size": st.select_slider("YOLO image size", options=[320, 480, 640, 960], value=320),
             "prefer_cuda": st.toggle("Use CUDA/MPS when available", value=True),
             "max_width": st.select_slider("Render width limit", options=[480, 720, 960, 1280], value=960),
             "target_fps": st.slider("Target UI FPS", 1, 30, 12),
             "frame_skip": st.slider("Process every Nth frame", 1, 8, 1),
+            "track_memory_frames": st.slider("Track memory frames", 15, 180, 90, 15),
             "max_frames": st.number_input("Max frames per run", min_value=1, max_value=100000, value=600, step=50),
         }
 
@@ -290,7 +292,6 @@ def main() -> None:
     for index, source in enumerate(sources):
         with control_cols[index % len(control_cols)]:
             st.write(source.name)
-            settings[f"{source.name}:detection"] = st.toggle("Detection", value=True, key=f"{source.name}-det")
             settings[f"{source.name}:counting"] = st.toggle("ROI counting", value=True, key=f"{source.name}-cnt")
             tracking_enabled = st.toggle(
                 "Tracking",
@@ -300,6 +301,15 @@ def main() -> None:
                 help="ROI counting requires stable track IDs, so tracking is forced while counting is enabled.",
             )
             settings[f"{source.name}:tracking"] = True if settings[f"{source.name}:counting"] else tracking_enabled
+            detection_required = bool(settings[f"{source.name}:tracking"] or settings[f"{source.name}:counting"])
+            detection_enabled = st.toggle(
+                "Detection",
+                value=True,
+                disabled=detection_required,
+                key=f"{source.name}-det",
+                help="Tracking and ROI counting require detections, so detection is forced while either one is enabled.",
+            )
+            settings[f"{source.name}:detection"] = True if detection_required else detection_enabled
 
     if st.button("Start processing", type="primary"):
         run_processing(sources, settings)

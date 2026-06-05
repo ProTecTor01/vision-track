@@ -3,17 +3,19 @@ from __future__ import annotations
 import argparse
 import json
 import statistics
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
-
-import cv2
-
-from models import DetectorConfig, YoloPersonDetector
-from utils.multi_stream_tracking_helpers import StreamProcessor
-
+from typing import TYPE_CHECKING, Any
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+if TYPE_CHECKING:
+    from models import YoloPersonDetector
+
+
 DEFAULT_OUTPUT = ROOT_DIR / "reports" / "performance_metrics.json"
 
 
@@ -24,7 +26,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-frames", type=int, default=300, help="Maximum frames per video source.")
     parser.add_argument("--confidence", type=float, default=0.35)
     parser.add_argument("--iou", type=float, default=0.50)
-    parser.add_argument("--imgsz", type=int, default=640)
+    parser.add_argument("--imgsz", type=int, default=320)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     return parser.parse_args()
 
@@ -33,7 +35,10 @@ def capture_value(source: str) -> int | str:
     return int(source) if source.isdigit() and len(source) <= 2 else source
 
 
-def evaluate_runtime(args: argparse.Namespace, detector: YoloPersonDetector) -> dict[str, Any]:
+def evaluate_runtime(args: argparse.Namespace, detector: "YoloPersonDetector") -> dict[str, Any]:
+    import cv2
+    from utils.multi_stream_tracking_helpers import StreamProcessor
+
     if not args.videos:
         return {
             "sources": [],
@@ -52,7 +57,7 @@ def evaluate_runtime(args: argparse.Namespace, detector: YoloPersonDetector) -> 
             source_results.append({"source": source, "opened": False, "frames_processed": 0})
             continue
 
-        processor = StreamProcessor(source, detector, max_width=960)
+        processor = StreamProcessor(source, detector, max_width=960, lost_track_buffer=90)
         frames_processed = 0
         try:
             while frames_processed < args.max_frames:
@@ -77,7 +82,7 @@ def evaluate_runtime(args: argparse.Namespace, detector: YoloPersonDetector) -> 
     }
 
 
-def evaluate_detection(args: argparse.Namespace, detector: YoloPersonDetector) -> dict[str, float | None]:
+def evaluate_detection(args: argparse.Namespace, detector: "YoloPersonDetector") -> dict[str, float | None]:
     if not args.data:
         return {"detection_precision": None, "detection_recall": None, "f1_score": None}
 
@@ -105,6 +110,8 @@ def evaluate_detection(args: argparse.Namespace, detector: YoloPersonDetector) -
 
 
 def main() -> None:
+    from models import DetectorConfig, YoloPersonDetector
+
     args = parse_args()
     detector = YoloPersonDetector(DetectorConfig(confidence=args.confidence, iou=args.iou, image_size=args.imgsz))
     metrics = {

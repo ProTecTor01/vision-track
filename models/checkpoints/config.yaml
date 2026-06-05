@@ -2,7 +2,7 @@ model:
   base_model: yolov8n.pt
   task: person_detection_tracking
   person_class_id: 0
-  image_size: 640
+  image_size: 320
   confidence_threshold: 0.35
   iou_threshold: 0.50
 optimization:

@@ -80,6 +80,8 @@ env/
 # Runtime uploads and logs
 data/raw_videos/uploads/
 logs/*.log
+test_video.*
+test_videos/
 
 # Large generated exports
 *.onnx

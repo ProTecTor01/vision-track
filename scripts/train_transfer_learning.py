@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
-from ultralytics import YOLO
-
-
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 CHECKPOINT_DIR = ROOT_DIR / "models" / "checkpoints"
 
 
@@ -21,6 +22,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    from ultralytics import YOLO
+
     CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
     model = YOLO(args.model)
     results = model.train(data=args.data, epochs=args.epochs, imgsz=args.imgsz, classes=[0])
